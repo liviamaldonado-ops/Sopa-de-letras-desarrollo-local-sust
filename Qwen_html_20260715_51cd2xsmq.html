@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sopa de Letras | Desarrollo Local Sustentable</title>
+
+  <style>
+    :root {
+      --green-dark: #1b5e20;
+      --green: #2e7d32;
+      --green-light: #e8f5e9;
+      --green-soft: #c8e6c9;
+      --red: #d32f2f;
+      --text: #263238;
+      --white: #ffffff;
+      --shadow: 0 14px 35px rgba(27, 94, 32, 0.12);
+      --radius: 22px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background: linear-gradient(rgba(232, 245, 233, 0.95), rgba(255, 255, 255, 0.98)),
+                  radial-gradient(circle at top right, #a5d6a7, transparent 40%);
+      display: flex;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .game-container {
+      width: min(1180px, 100%);
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    header {
+      padding: 30px 36px;
+      background: linear-gradient(135deg, var(--green-dark), var(--green));
+      color: var(--white);
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: clamp(1.6rem, 4vw, 2.5rem);
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+
+    header p {
+      opacity: 0.95;
+      font-size: 1.05rem;
+    }
+
+    .game-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 36px;
+      padding: 36px;
+      align-items: start;
+    }
+
+    .game-area {
+      min-width: 0;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .difficulty {
+      background: var(--green-light);
+      color: var(--green-dark);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      border: 1px solid var(--green-soft);
+    }
+
+    .timer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--green-dark);
+      font-size: 1.4rem;
+      font-weight: 800;
+      background: #f5fdf6;
+      border: 2px solid var(--green-soft);
+      padding: 10px 20px;
+      border-radius: 14px;
+      min-width: 130px;
+      justify-content: center;
+      transition: all 0.3s ease;
+    }
+
+    .timer.warning {
+      color: var(--red);
+      border-color: #ef9a9a;
+      background: #ffebee;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    .grid-wrapper {
+      width: 100%;
+      max-width: 650px;
+      margin: 0 auto;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    .word-grid {
+      display: grid;
+      grid-template-columns: repeat(15, 1fr);
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #f1f8f2;
+      border: 4px solid var(--green-soft);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: inset 0 0 0 1px rgba(46, 125, 50, 0.08);
+    }
+
+    .cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: clamp(0.6rem, 2.2vw, 1.1rem);
+      color: #31543a;
+      cursor: pointer;
+      border-right: 1px solid rgba(46, 125, 50, 0.12);
+      border-bottom: 1px solid rgba(46, 125, 50, 0.12);
+      transition: background 0.1s ease, color 0.1s ease, transform 0.1s ease;
+    }
+
+    .cell:last-child,
+    .cell:nth-child(15n) {
+      border-right: none;
+    }
+
+    .cell:nth-last-child(-n+15) {
+      border-bottom: none;
+    }
+
+    .cell.selected {
+      background: #81c784;
+      color: #0d3311;
+      transform: scale(0.92);
+      border-radius: 6px;
+      z-index: 2;
+    }
+
+    .cell.found {
+      background: var(--green);
+      color: var(--white);
+      border-radius: 6px;
+      z-index: 3;
+      animation: foundPulse 0.4s ease;
+    }
+
+    @keyframes foundPulse {
+      0% { transform: scale(0.8); }
+      60% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    .instructions {
+      text-align: center;
+      color: #607d65;
+      font-size: 0.95rem;
+      margin-top: 18px;
+      font-weight: 500;
+    }
+
+    .words-panel {
+      background: #f8fcf8;
+      border: 1px solid var(--green-soft);
+      border-radius: 18px;
+      padding: 26px;
+      position: sticky;
+      top: 24px;
+    }
+
+    .words-panel h2 {
+      color: var(--green-dark);
+      font-size: 1.35rem;
+      margin-bottom: 8px;
+    }
+
+    .words-panel p {
+      color: #607d65;
+      font-size: 0.9rem;
+      margin-bottom: 22px;
+      line-height: 1.4;
+    }
+
+    .word-list {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+    }
+
+    .word-item {
+      color: var(--green);
+      background: var(--green-light);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      transition: all 0.3s ease;
+      border: 1px solid transparent;
+    }
+
+    .word-item.found {
+      color: var(--red);
+      background: #ffebee;
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+      text-decoration-color: var(--red);
+      border-color: #ffcdd2;
+    }
+
+    .progress-box {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--green-soft);
+      text-align: center;
+    }
+
+    .progress-text {
+      font-size: 0.95rem;
+      color: var(--green-dark);
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 12px;
+      background: #dceddc;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--green);
+      border-radius: inherit;
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 50, 25, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+      backdrop-filter: blur(6px);
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      width: min(440px, 100%);
+      background: var(--white);
+      border-radius: 24px;
+      padding: 40px 32px;
+      text-align: center;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.3);
+      animation: modalIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes modalIn {
+      from {
+        opacity: 0;
+        transform: translateY(30px) scale(0.9);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .modal-icon {
+      font-size: 4rem;
+      margin-bottom: 16px;
+    }
+
+    .modal h2 {
+      color: var(--green-dark);
+      font-size: 1.9rem;
+      margin-bottom: 12px;
+    }
+
+    .modal p {
+      color: #546e5a;
+      margin-bottom: 28px;
+      font-size: 1.05rem;
+      line-height: 1.5;
+    }
+
+    .restart-btn {
+      border: none;
+      background: var(--green);
+      color: var(--white);
+      padding: 14px 32px;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 4px 12px rgba(46, 125, 50, 0.3);
+    }
+
+    .restart-btn:hover {
+      background: var(--green-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(46, 125, 50, 0.4);
+    }
+
+    .restart-btn:active {
+      transform: translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .game-layout {
+        grid-template-columns: 1fr;
+        padding: 24px;
+        gap: 28px;
+      }
+
+      .words-panel {
+        position: static;
+        max-width: 650px;
+        margin: 0 auto;
+        width: 100%;
+      }
+
+      .word-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 520px) {
+      body {
+        padding: 12px;
+      }
+
+      header {
+        padding: 24px 18px;
+      }
+
+      .game-layout {
+        padding: 20px 16px 28px;
+        gap: 24px;
+      }
+
+      .top-bar {
+        justify-content: center;
+      }
+
+      .word-grid {
+        border-width: 3px;
+        border-radius: 14px;
+      }
+
+      .word-list {
+        grid-template-columns: 1fr;
+      }
+
+      .words-panel {
+        padding: 22px;
+      }
+
+      .instructions {
+        font-size: 0.85rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="game-container">
+    <header>
+      <h1>Desarrollo Local Sustentable</h1>
+      <p>Sopa de Letras Interactiva</p>
+    </header>
+
+    <section class="game-layout">
+      <div class="game-area">
+        <div class="top-bar">
+          <span class="difficulty">Nivel: Intermedio</span>
+          <div class="timer" id="timer" aria-label="Tiempo restante">
+            <span>⏱️</span>
+            <span id="time">10:00</span>
+          </div>
+        </div>
+
+        <div class="grid-wrapper">
+          <div class="word-grid" id="wordGrid" aria-label="Cuadrícula de sopa de letras"></div>
+        </div>
+
+        <p class="instructions">
+          Mantén presionado y arrastra sobre las letras para encontrar las palabras ocultas.
+        </p>
+      </div>
+
+      <aside class="words-panel">
+        <h2>Palabras clave</h2>
+        <p>Encuentra las 12 palabras relacionadas con el tema.</p>
+
+        <ul class="word-list" id="wordList"></ul>
+
+        <div class="progress-box">
+          <div class="progress-text" id="progressText">Encontradas: 0 / 12</div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <div class="modal-icon" id="modalIcon">🎉</div>
+      <h2 id="modalTitle">¡Felicidades, has ganado!</h2>
+      <p id="modalMessage">Has encontrado todas las palabras antes de que terminara el tiempo.</p>
+      <button class="restart-btn" id="restartBtn">Jugar nuevamente</button>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    const SIZE = 15;
+    const TOTAL_SECONDS = 10 * 60;
+
+    const WORDS = [
+      "SUSTENTABLE",
+      "DESARROLLO",
+      "TERRITORIO",
+      "COMUNIDAD",
+      "INCLUSION",
+      "RECURSOS",
+      "PROYECTO",
+      "AMBIENTAL",
+      "IDENTIDAD",
+      "ECONOMIA",
+      "SINERGIA",
+      "COLECTIVO"
+    ];
+
+    // Direcciones permitidas: horizontal (izq-der), vertical (arriba-abajo), diagonal (arriba-izq a abajo-der)
+    const DIRECTIONS = [
+      { row: 0, col: 1 },
+      { row: 1, col: 0 },
+      { row: 1, col: 1 }
+    ];
+
+    let grid = [];
+    let placements = {};
+    let foundWords = new Set();
+    let currentSelection = [];
+    let isSelecting = false;
+    let startCell = null;
+    let gameOver = false;
+    let remainingSeconds = TOTAL_SECONDS;
+    let timerInterval;
+
+    const wordGrid = document.getElementById("wordGrid");
+    const wordList = document.getElementById("wordList");
+    const timeElement = document.getElementById("time");
+    const timerElement = document.getElementById("timer");
+    const progressText = document.getElementById("progressText");
+    const progressFill = document.getElementById("progressFill");
+    const modalOverlay = document.getElementById("modalOverlay");
+    const modalIcon = document.getElementById("modalIcon");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalMessage = document.getElementById("modalMessage");
+    const restartBtn = document.getElementById("restartBtn");
+
+    function canPlaceWord(word, row, col, dir) {
+      const endRow = row + dir.row * (word.length - 1);
+      const endCol = col + dir.col * (word.length - 1);
+
+      if (endRow < 0 || endRow >= SIZE || endCol < 0 || endCol >= SIZE) {
+        return false;
+      }
+
+      for (let i = 0; i < word.length; i++) {
+        const r = row + dir.row * i;
+        const c = col + dir.col * i;
+        if (grid[r][c] !== "" && grid[r][c] !== word[i]) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function placeWord(word, row, col, dir) {
+      const cells = [];
+      for (let i = 0; i < word.length; i++) {
+        const r = row + dir.row * i;
+        const c = col + dir.col * i;
+        grid[r][c] = word[i];
+        cells.push(`${r}-${c}`);
+      }
+      placements[word] = cells;
+    }
+
+    function buildGame() {
+      let success = false;
+      while (!success) {
+        grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(""));
+        placements = {};
+        const sortedWords = [...WORDS].sort((a, b) => b.length - a.length);
+        let allPlaced = true;
+
+        for (const word of sortedWords) {
+          let placed = false;
+          let attempts = 0;
+          while (!placed && attempts < 500) {
+            const dir = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
+            const row = Math.floor(Math.random() * SIZE);
+            const col = Math.floor(Math.random() * SIZE);
+
+            if (canPlaceWord(word, row, col, dir)) {
+              placeWord(word, row, col, dir);
+              placed = true;
+            }
+            attempts++;
+          }
+          if (!placed) {
+            allPlaced = false;
+            break;
+          }
+        }
+
+        if (allPlaced) {
+          success = true;
+          const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+          for (let r = 0; r < SIZE; r++) {
+            for (let c = 0; c < SIZE; c++) {
+              if (grid[r][c] === "") {
+                grid[r][c] = letters[Math.floor(Math.random() * letters.length)];
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function renderGrid() {
+      wordGrid.innerHTML = "";
+      const fragment = document.createDocumentFragment();
+
+      for (let row = 0; row < SIZE; row++) {
+        for (let col = 0; col < SIZE; col++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          cell.textContent = grid[row][col];
+          cell.dataset.row = row;
+          cell.dataset.col = col;
+          fragment.appendChild(cell);
+        }
+      }
+      wordGrid.appendChild(fragment);
+    }
+
+    function renderWords() {
+      wordList.innerHTML = "";
+      const fragment = document.createDocumentFragment();
+
+      WORDS.forEach(word => {
+        const item = document.createElement("li");
+        item.className = "word-item";
+        item.id = `word-${word}`;
+        item.textContent = word;
+        fragment.appendChild(item);
+      });
+      wordList.appendChild(fragment);
+    }
+
+    function clearSelection() {
+      document.querySelectorAll(".cell.selected").forEach(cell => {
+        cell.classList.remove("selected");
+      });
+      currentSelection = [];
+    }
+
+    function updateSelection(start, end) {
+      clearSelection();
+      const startRow = parseInt(start.dataset.row);
+      const startCol = parseInt(start.dataset.col);
+      const endRow = parseInt(end.dataset.row);
+      const endCol = parseInt(end.dataset.col);
+
+      const rowDiff = endRow - startRow;
+      const colDiff = endCol - startCol;
+
+      // Validar línea recta: horizontal, vertical o diagonal perfecta
+      if (rowDiff === 0 || colDiff === 0 || Math.abs(rowDiff) === Math.abs(colDiff)) {
+        const steps = Math.max(Math.abs(rowDiff), Math.abs(colDiff));
+        const rowStep = rowDiff === 0 ? 0 : rowDiff / Math.abs(rowDiff);
+        const colStep = colDiff === 0 ? 0 : colDiff / Math.abs(colDiff);
+
+        for (let i = 0; i <= steps; i++) {
+          const r = startRow + i * rowStep;
+          const c = startCol + i * colStep;
+          const cell = document.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`);
+          if (cell) {
+            cell.classList.add("selected");
+            currentSelection.push(cell);
+          }
+        }
+      }
+    }
+
+    function checkSelectedWord() {
+      if (currentSelection.length === 0) return;
+      
+      const word = currentSelection.map(cell => cell.textContent).join("");
+      const reversedWord = word.split("").reverse().join("");
+
+      const found = WORDS.find(w => 
+        (w === word || w === reversedWord) && !foundWords.has(w)
+      );
+
+      if (found) {
+        foundWords.add(found);
+        currentSelection.forEach(cell => cell.classList.add("found"));
+        
+        const wordItem = document.getElementById(`word-${found}`);
+        if (wordItem) {
+          wordItem.classList.add("found");
+        }
+
+        updateProgress();
+
+        if (foundWords.size === WORDS.length) {
+          endGame(true);
+        }
+      }
+    }
+
+    function updateProgress() {
+      const found = foundWords.size;
+      const percentage = (found / WORDS.length) * 100;
+      progressText.textContent = `Encontradas: ${found} / ${WORDS.length}`;
+      progressFill.style.width = `${percentage}%`;
+    }
+
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function updateTimerDisplay() {
+      timeElement.textContent = formatTime(remainingSeconds);
+      if (remainingSeconds <= 60) {
+        timerElement.classList.add("warning");
+      }
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (gameOver) return;
+        remainingSeconds--;
+        updateTimerDisplay();
+        if (remainingSeconds <= 0) {
+          endGame(false);
+        }
+      }, 1000);
+    }
+
+    function endGame(won) {
+      gameOver = true;
+      clearInterval(timerInterval);
+      isSelecting = false;
+      clearSelection();
+
+      modalIcon.textContent = won ? "🎉" : "⏰";
+      modalTitle.textContent = won ? "¡Felicidades, has ganado!" : "¡Tiempo agotado!";
+      modalMessage.textContent = won
+        ? "Has encontrado las 12 palabras antes de que terminara el tiempo."
+        : "El tiempo terminó. La cuadrícula ha sido bloqueada.";
+
+      modalOverlay.classList.add("show");
+    }
+
+    function restartGame() {
+      foundWords.clear();
+      currentSelection = [];
+      isSelecting = false;
+      gameOver = false;
+      remainingSeconds = TOTAL_SECONDS;
+
+      timerElement.classList.remove("warning");
+      modalOverlay.classList.remove("show");
+
+      buildGame();
+      renderGrid();
+      renderWords();
+      updateProgress();
+      updateTimerDisplay();
+      startTimer();
+    }
+
+    // Eventos de puntero unificados para mouse y táctil
+    wordGrid.addEventListener("pointerdown", (e) => {
+      if (gameOver) return;
+      if (!e.target.classList.contains("cell")) return;
+      
+      isSelecting = true;
+      startCell = e.target;
+      updateSelection(startCell, startCell);
+      
+      try {
+        e.target.setPointerCapture(e.pointerId);
+      } catch (err) {
+        // Fallback si setPointerCapture no es soportado
+      }
+    });
+
+    wordGrid.addEventListener("pointermove", (e) => {
+      if (!isSelecting || gameOver) return;
+      
+      const target = document.elementFromPoint(e.clientX, e.clientY);
+      if (target && target.classList.contains("cell")) {
+        updateSelection(startCell, target);
+      }
+    });
+
+    wordGrid.addEventListener("pointerup", (e) => {
+      if (!isSelecting) return;
+      
+      isSelecting = false;
+      checkSelectedWord();
+      clearSelection();
+      
+      try {
+        e.target.releasePointerCapture(e.pointerId);
+      } catch (err) {}
+    });
+
+    // Prevenir comportamiento por defecto de arrastre en móviles
+    wordGrid.addEventListener("touchmove", (e) => {
+      if (isSelecting) e.preventDefault();
+    }, { passive: false });
+
+    restartBtn.addEventListener("click", restartGame);
+
+    // Inicialización
+    buildGame();
+    renderGrid();
+    renderWords();
+    updateProgress();
+    updateTimerDisplay();
+    startTimer();
+  </script>
+</body>
+</html>
